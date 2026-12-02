@@ -93,9 +93,9 @@ class APIClient:
         status_code, response_body = self._send_request(request)
         return self._parse_response(status_code, response_body)
 
-    def session_add(self, locale="", user_agent=""):
+    def post_session_add(self, locale="", user_agent=""): 
         return self._request(
-            "POST",
+            "PUT",
             "/api/session-add",
             params={
                 "locale": locale,
@@ -103,27 +103,27 @@ class APIClient:
             },
         )
 
-    def session_scan(self):
+    def get_session_scan(self):
         return self._request(
             "GET",
             "/api/session-scan",
         )
 
-    def session_single(self, session_id):
+    def get_session_single(self, session_id):
         return self._request(
             "GET",
             "/api/session-single",
             params={"id": session_id},
         )
 
-    def session_edit(self, session_id, **changes):
+    def patch_session_edit(self, session_id, **changes):
         return self._request(
             "PATCH",
             f"/api/session-edit/{session_id}",
             xml_body=changes,
         )
 
-    def instruction_add(
+    def post_instruction_add(
         self,
         session_id,
         argument,
@@ -139,46 +139,46 @@ class APIClient:
             },
         )
 
-    def instruction_scan(self, session_id):
+    def get_instruction_scan(self, session_id):
         return self._request(
             "GET",
             f"/api/instruction-scan/{session_id}",
         )
 
-    def instruction_single(self, instruction_id):
+    def get_instruction_single(self, instruction_id):
         return self._request(
             "GET",
             "/api/instruction-single",
             params={"id": instruction_id},
         )
 
-    def instruction_edit(self, instruction_id, **changes):
+    def patch_instruction_edit(self, instruction_id, **changes):
         return self._request(
             "PATCH",
             f"/api/instruction-edit/{instruction_id}",
             xml_body=changes,
         )
 
-    def completion_scan(self, instruction_id):
+    def get_completion_scan(self, instruction_id):
         return self._request(
             "GET",
             f"/api/completion-scan/{instruction_id}",
         )
 
-    def completion_single(self, completion_id):
+    def get_completion_single(self, completion_id):
         return self._request(
             "GET",
             "/api/completion-single",
             params={"id": completion_id},
         )
 
-    def report_scan(self):
+    def get_report_scan(self):
         return self._request(
             "GET",
             "/api/report-scan",
         )
 
-    def health(self):
+    def get_health(self):
         return self._request(
             "GET",
             "/api/health",

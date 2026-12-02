@@ -45,11 +45,11 @@ def sqlite_api(tmp_path):
 
 
 def prepare_route_data(client):
-    session = client.session_add(locale="ru", user_agent="pytest")
+    session = client.post_session_add(locale="ru", user_agent="pytest")
     assert session["http_status"] == HTTPStatus.OK
     session_id = int(session["data"]["id"])
 
-    instruction = client.instruction_add(
+    instruction = client.post_instruction_add(
         session_id,
         "examples/red_square.gif",
         "test",
@@ -63,25 +63,25 @@ def prepare_route_data(client):
 
 def build_route_operations(client, session_id, instruction_id, completion_id):
     return {
-        "session-add": lambda: client.session_add(
+        "session-add": lambda: client.post_session_add(
             locale="en", user_agent="route-test"
         ),
-        "session-scan": client.session_scan,
-        "session-single": lambda: client.session_single(session_id),
-        "session-edit": lambda: client.session_edit(session_id, locale="de"),
-        "instruction-add": lambda: client.instruction_add(
+        "session-scan": client.get_session_scan,
+        "session-single": lambda: client.get_session_single(session_id),
+        "session-edit": lambda: client.patch_session_edit(session_id, locale="de"),
+        "instruction-add": lambda: client.post_instruction_add(
             session_id, "examples/blue_circle.gif", "blue"
         ),
-        "instruction-scan": lambda: client.instruction_scan(session_id),
-        "instruction-single": lambda: client.instruction_single(
+        "instruction-scan": lambda: client.get_instruction_scan(session_id),
+        "instruction-single": lambda: client.get_instruction_single(
             instruction_id
         ),
-        "instruction-edit": lambda: client.instruction_edit(
+        "instruction-edit": lambda: client.patch_instruction_edit(
             instruction_id, tags="updated"
         ),
-        "completion-scan": lambda: client.completion_scan(instruction_id),
-        "completion-single": lambda: client.completion_single(completion_id),
-        "report-scan": client.report_scan,
+        "completion-scan": lambda: client.get_completion_scan(instruction_id),
+        "completion-single": lambda: client.get_completion_single(completion_id),
+        "report-scan": client.get_report_scan,
     }
 
 

@@ -62,7 +62,7 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @initialize()
     def initialize_model(self):
-        response = self.client.health()
+        response = self.client.get_health()
 
         assert response["http_status"] == HTTPStatus.OK
         assert response["status"] == "success"
@@ -76,7 +76,7 @@ class APIStateMachine(RuleBasedStateMachine):
         ),
     )
     def session_add(self, locale, user_agent):
-        response = self.client.session_add(
+        response = self.client.post_session_add(
             locale=locale,
             user_agent=user_agent,
         )
@@ -95,7 +95,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def session_edit(self, locale):
         session_id = next(iter(self.sessions))
 
-        response = self.client.session_edit(
+        response = self.client.patch_session_edit(
             session_id,
             locale=locale,
         )
@@ -109,7 +109,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def session_single(self):
         session_id = next(iter(self.sessions))
 
-        response = self.client.session_single(session_id)
+        response = self.client.get_session_single(session_id)
 
         assert response["http_status"] == HTTPStatus.OK
 
@@ -120,7 +120,7 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @rule()
     def session_scan(self):
-        response = self.client.session_scan()
+        response = self.client.get_session_scan()
 
         assert response["http_status"] == HTTPStatus.OK
         assert int(response["data"]["count"]) == len(self.sessions)
@@ -140,7 +140,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def instruction_add(self, argument, tags):
         session_id = next(iter(self.sessions))
 
-        response = self.client.instruction_add(
+        response = self.client.post_instruction_add(
             session_id,
             argument,
             tags,
@@ -164,7 +164,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def instruction_edit(self, tags):
         instruction_id = next(iter(self.instructions))
 
-        response = self.client.instruction_edit(
+        response = self.client.patch_instruction_edit(
             instruction_id,
             tags=tags,
         )
@@ -178,7 +178,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def instruction_single(self):
         instruction_id = next(iter(self.instructions))
 
-        response = self.client.instruction_single(instruction_id)
+        response = self.client.get_instruction_single(instruction_id)
 
         assert response["http_status"] == HTTPStatus.OK
 
@@ -192,7 +192,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def instruction_scan(self):
         session_id = next(iter(self.sessions))
 
-        response = self.client.instruction_scan(session_id)
+        response = self.client.get_instruction_scan(session_id)
 
         assert response["http_status"] == HTTPStatus.OK
 
@@ -209,7 +209,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def completion_single(self):
         completion_id = next(iter(self.completions))
 
-        response = self.client.completion_single(completion_id)
+        response = self.client.get_completion_single(completion_id)
 
         assert response["http_status"] == HTTPStatus.OK
 
@@ -230,7 +230,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def completion_scan(self):
         instruction_id = next(iter(self.instructions))
 
-        response = self.client.completion_scan(instruction_id)
+        response = self.client.get_completion_scan(instruction_id)
 
         assert response["http_status"] == HTTPStatus.OK
 
@@ -242,50 +242,50 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @rule()
     def report_scan(self):
-        response = self.client.report_scan()
+        response = self.client.get_report_scan()
 
         assert response["http_status"] == HTTPStatus.OK
         assert response["status"] == "success"
 
     @rule(invalid_id=st.sampled_from(["abc", "0", "-1", "invalid"]))
     def invalid_session_id(self, invalid_id):
-        response = self.client.session_single(invalid_id)
+        response = self.client.get_session_single(invalid_id)
 
         assert response["http_status"] == HTTPStatus.BAD_REQUEST
 
     @rule()
     def missing_session(self):
-        response = self.client.session_single(999999999)
+        response = self.client.get_session_single(999999999)
 
         assert response["http_status"] == HTTPStatus.NOT_FOUND
 
     @rule(invalid_id=st.sampled_from(["abc", "0", "-1", "invalid"]))
     def invalid_instruction_id(self, invalid_id):
-        response = self.client.instruction_single(invalid_id)
+        response = self.client.get_instruction_single(invalid_id)
 
         assert response["http_status"] == HTTPStatus.BAD_REQUEST
 
     @rule()
     def missing_instruction(self):
-        response = self.client.instruction_single(999999999)
+        response = self.client.get_instruction_single(999999999)
 
         assert response["http_status"] == HTTPStatus.NOT_FOUND
 
     @rule(invalid_id=st.sampled_from(["abc", "0", "-1", "invalid"]))
     def invalid_completion_id(self, invalid_id):
-        response = self.client.completion_single(invalid_id)
+        response = self.client.get_completion_single(invalid_id)
 
         assert response["http_status"] == HTTPStatus.BAD_REQUEST
 
     @rule()
     def missing_completion(self):
-        response = self.client.completion_single(999999999)
+        response = self.client.get_completion_single(999999999)
 
         assert response["http_status"] == HTTPStatus.NOT_FOUND
 
     @rule()
     def instruction_add_invalid_session(self):
-        response = self.client.instruction_add(
+        response = self.client.post_instruction_add(
             "invalid",
             "examples/red_square.gif",
             "test",
@@ -295,7 +295,7 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @rule()
     def instruction_add_missing_session(self):
-        response = self.client.instruction_add(
+        response = self.client.post_instruction_add(
             999999999,
             "examples/red_square.gif",
             "test",
@@ -308,7 +308,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def instruction_add_empty_argument(self):
         session_id = next(iter(self.sessions))
 
-        response = self.client.instruction_add(
+        response = self.client.post_instruction_add(
             session_id,
             "",
             "test",
@@ -318,7 +318,7 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @rule()
     def invalid_session_edit_id(self):
-        response = self.client.session_edit(
+        response = self.client.patch_session_edit(
             "invalid",
             locale="en",
         )
@@ -327,7 +327,7 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @rule()
     def missing_session_edit(self):
-        response = self.client.session_edit(
+        response = self.client.patch_session_edit(
             999999999,
             locale="en",
         )
@@ -339,7 +339,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def invalid_session_edit_fields(self):
         session_id = next(iter(self.sessions))
 
-        response = self.client.session_edit(
+        response = self.client.patch_session_edit(
             session_id,
             unknown_field="value",
         )
@@ -348,7 +348,7 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @rule()
     def invalid_instruction_edit_id(self):
-        response = self.client.instruction_edit(
+        response = self.client.patch_instruction_edit(
             "invalid",
             tags="test",
         )
@@ -357,7 +357,7 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @rule()
     def missing_instruction_edit(self):
-        response = self.client.instruction_edit(
+        response = self.client.patch_instruction_edit(
             999999999,
             tags="test",
         )
@@ -369,7 +369,7 @@ class APIStateMachine(RuleBasedStateMachine):
     def invalid_instruction_edit_fields(self):
         instruction_id = next(iter(self.instructions))
 
-        response = self.client.instruction_edit(
+        response = self.client.patch_instruction_edit(
             instruction_id,
             unknown_field="value",
         )
@@ -378,25 +378,25 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @rule()
     def invalid_instruction_scan(self):
-        response = self.client.instruction_scan("invalid")
+        response = self.client.get_instruction_scan("invalid")
 
         assert response["http_status"] == HTTPStatus.BAD_REQUEST
 
     @rule()
     def missing_instruction_scan_session(self):
-        response = self.client.instruction_scan(999999999)
+        response = self.client.get_instruction_scan(999999999)
 
         assert response["http_status"] == HTTPStatus.NOT_FOUND
 
     @rule()
     def invalid_completion_scan(self):
-        response = self.client.completion_scan("invalid")
+        response = self.client.get_completion_scan("invalid")
 
         assert response["http_status"] == HTTPStatus.BAD_REQUEST
 
     @rule()
     def missing_completion_scan_instruction(self):
-        response = self.client.completion_scan(999999999)
+        response = self.client.get_completion_scan(999999999)
 
         assert response["http_status"] == HTTPStatus.NOT_FOUND
 
@@ -411,7 +411,7 @@ class APIStateMachine(RuleBasedStateMachine):
 
     @invariant()
     def sessions_are_consistent(self):
-        response = self.client.session_scan()
+        response = self.client.get_session_scan()
 
         assert response["http_status"] == HTTPStatus.OK
         assert int(response["data"]["count"]) == len(self.sessions)
