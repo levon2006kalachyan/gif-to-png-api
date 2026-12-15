@@ -39,3 +39,4 @@ journal.log
 *.db-wal
 
 *.db-shm
+stage3_analysis.txt

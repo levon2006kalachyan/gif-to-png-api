@@ -356,3 +356,28 @@ asyncio.run(main())
 ```
 
 Demonstration: [Stage 2 report](docs/stage2-demonstration.md).
+
+## Stage 3: Integration testing
+
+The project includes integration tests for the asynchronous
+HTTP API using APIClient.execute_async.
+
+Testing results:
+
+- 140 passed tests.
+- 100% statement coverage.
+- 100% branch coverage.
+- 906 covered statements.
+- 232 covered branches.
+
+Run tests and generate coverage reports:
+
+    python -m coverage erase
+    python -m coverage run -m pytest -q
+    python -m coverage combine
+    python -m coverage report -m
+    python -m coverage html
+
+The HTML coverage report is located at htmlcov/index.html.
+
+Detailed results: [Stage 3 testing report](docs/stage3-testing.md).

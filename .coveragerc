@@ -1,0 +1,16 @@
+[run]
+branch = True
+source = src
+parallel = True
+concurrency = multiprocessing, thread
+patch = subprocess
+relative_files = True
+
+[report]
+show_missing = True
+precision = 2
+fail_under = 100
+
+[html]
+directory = htmlcov
+title = GIF to PNG API - Branch Coverage
