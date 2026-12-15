@@ -1,3 +1,5 @@
+import json as sse_json
+import time as sse_time
 import argparse
 import logging
 import multiprocessing
@@ -123,6 +125,8 @@ class APIHandler(BaseHTTPRequestHandler):
             handler()
         elif path.startswith("/api/instruction-scan/"):
             self.get_instruction_scan(path)
+        elif path.startswith("/api/instruction-events/"):
+            self.get_instruction_events(path)
         elif path.startswith("/api/completion-scan/"):
             self.get_completion_scan(path)
         else:
@@ -195,6 +199,103 @@ class APIHandler(BaseHTTPRequestHandler):
             return
 
         self.send_xml(200, "success", "Instruction found", instruction)
+
+
+    def get_instruction_events(self, path):
+        """Stream instruction status using Server-Sent Events."""
+
+        instruction_id = self.parse_id(
+            path.rsplit("/", 1)[-1]
+        )
+
+        if instruction_id is None:
+            self.send_xml(
+                400, "error", "Invalid instruction id"
+            )
+            return
+
+        if self.storage.get_instruction(instruction_id) is None:
+            self.send_xml(
+                404, "error", "Instruction not found"
+            )
+            return
+
+        self.send_response(200)
+        self.send_header(
+            "Content-Type",
+            "text/event-stream; charset=utf-8",
+        )
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+
+        self.close_connection = True
+
+        deadline = sse_time.monotonic() + 300
+        previous = None
+
+        try:
+            while sse_time.monotonic() < deadline:
+                completions = self.storage.scan_completions(
+                    instruction_id
+                )
+
+                if completions:
+                    payload = dict(completions[-1])
+                else:
+                    payload = {
+                        "instruction": instruction_id,
+                        "stage": "pending",
+                        "result": "",
+                        "failure": "",
+                    }
+
+                stage = payload["stage"]
+
+                if payload != previous:
+                    self.send_sse_event("status", payload)
+                    previous = payload
+                else:
+                    self.wfile.write(b": heartbeat\n\n")
+                    self.wfile.flush()
+
+                if stage in ("completed", "failed"):
+                    return
+
+                sse_time.sleep(0.25)
+
+            self.send_sse_event(
+                "timeout",
+                {
+                    "instruction": instruction_id,
+                    "stage": "timeout",
+                    "failure": "SSE waiting timeout",
+                },
+            )
+
+        except (
+            BrokenPipeError,
+            ConnectionResetError,
+            ConnectionAbortedError,
+        ):
+            return
+
+    def send_sse_event(self, event, payload):
+        """Send a single SSE event."""
+
+        data = sse_json.dumps(
+            payload,
+            ensure_ascii=False,
+        )
+
+        message = (
+            f"event: {event}\n"
+            f"data: {data}\n\n"
+        )
+
+        self.wfile.write(message.encode("utf-8"))
+        self.wfile.flush()
 
     def get_completion_scan(self, path):
         instruction_id = self.parse_id(path.rsplit("/", 1)[-1])

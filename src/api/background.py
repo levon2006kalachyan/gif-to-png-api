@@ -121,6 +121,24 @@ class BackgroundProcessor:
             self.checked
         )
 
+        if not instructions:
+            remaining = self.storage.scan_pending_instructions(-1)
+
+            if remaining:
+                self.checked = min(
+                    self.checked,
+                    min(
+                        item["timestamp"]
+                        for item in remaining
+                    ) - 1,
+                )
+
+                instructions = (
+                    self.storage.scan_pending_instructions(
+                        self.checked
+                    )
+                )
+
         if instructions:
             self.triggered = int(time.time())
 

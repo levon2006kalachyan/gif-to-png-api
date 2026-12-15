@@ -321,3 +321,38 @@ The --interval argument specifies N in minutes.
 The execution journal is stored in journal.log.
 
 Demonstration: [Stage 1 report](docs/stage1-demonstration.md).
+
+
+## Stage 2: Asynchronous SSE client
+
+The API provides an SSE endpoint:
+
+    GET /api/instruction-events/{id}
+
+Content-Type: text/event-stream
+
+The server streams pending, completed and failed statuses.
+Heartbeat comments keep the connection active.
+
+APIClient.execute_async creates an instruction,
+waits for SSE events and returns the Completion record.
+
+```python
+import asyncio
+from src.api.client import APIClient
+
+async def main():
+    client = APIClient()
+    session = client.post_session_add()
+    session_id = int(session['data']['id'])
+    result = await client.execute_async(
+        session_id,
+        'examples/red_square.gif',
+        'stage-2',
+    )
+    print(result)
+
+asyncio.run(main())
+```
+
+Demonstration: [Stage 2 report](docs/stage2-demonstration.md).

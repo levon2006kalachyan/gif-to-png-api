@@ -1,3 +1,5 @@
+import asyncio
+import json
 import base64
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -183,3 +185,138 @@ class APIClient:
             "GET",
             "/api/health",
         )
+
+
+    def iter_instruction_events(self, instruction_id):
+        """Read status events from an SSE stream."""
+
+        request = Request(
+            self.base_url
+            + f"/api/instruction-events/{instruction_id}",
+            headers={
+                "Authorization": self.authorization,
+                "Accept": "text/event-stream",
+            },
+            method="GET",
+        )
+
+        try:
+            with urlopen(
+                request,
+                timeout=self.timeout,
+            ) as response:
+
+                content_type = response.headers.get(
+                    "Content-Type", ""
+                )
+
+                if not content_type.startswith(
+                    "text/event-stream"
+                ):
+                    raise ValueError("Invalid SSE response")
+
+                event = "message"
+                data_lines = []
+
+                for raw_line in response:
+                    line = raw_line.decode(
+                        "utf-8"
+                    ).rstrip("\r\n")
+
+                    if not line:
+                        if data_lines:
+                            payload = json.loads(
+                                "\n".join(data_lines)
+                            )
+
+                            yield {
+                                "event": event,
+                                "data": payload,
+                            }
+
+                        event = "message"
+                        data_lines = []
+
+                    elif line.startswith("event:"):
+                        event = line[6:].strip()
+
+                    elif line.startswith("data:"):
+                        data_lines.append(
+                            line[5:].lstrip(" ")
+                        )
+
+        except HTTPError as error:
+            raise RuntimeError(
+                f"SSE HTTP error: {error.code}"
+            ) from error
+
+        except URLError as error:
+            raise ConnectionError(
+                f"Cannot connect to SSE: {error}"
+            ) from error
+
+    def _wait_instruction(self, instruction_id):
+        """Wait for a terminal instruction status."""
+
+        events = self.iter_instruction_events(
+            instruction_id
+        )
+
+        try:
+            for event in events:
+                payload = event["data"]
+                stage = payload.get("stage")
+
+                if stage == "completed":
+                    return payload
+
+                if stage == "failed":
+                    raise RuntimeError(
+                        payload.get("failure")
+                        or "Conversion failed"
+                    )
+
+                if stage == "timeout":
+                    raise TimeoutError(
+                        "Instruction waiting timeout"
+                    )
+
+            raise ConnectionError(
+                "SSE stream closed before completion"
+            )
+
+        finally:
+            events.close()
+
+    async def execute_async(
+        self,
+        session_id,
+        argument,
+        tags="",
+    ):
+        """Create an instruction and wait asynchronously via SSE."""
+
+        response = await asyncio.to_thread(
+            self.post_instruction_add,
+            session_id,
+            argument,
+            tags,
+        )
+
+        if (
+            response["http_status"] != 200
+            or response["status"] != "success"
+        ):
+            raise RuntimeError(
+                response["message"]
+            )
+
+        instruction_id = int(
+            response["data"]["id"]
+        )
+
+        return await asyncio.to_thread(
+            self._wait_instruction,
+            instruction_id,
+        )
+
