@@ -31,3 +31,11 @@ Thumbs.db
 
 # Additional coverage reports
 htmlcov_sqlite/
+\njournal.log\n\npractice3.db\n\n*.db-journal\n\n*.db-wal\n\n*.db-shm\n
+journal.log
+
+*.db-journal
+
+*.db-wal
+
+*.db-shm

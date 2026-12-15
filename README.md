@@ -298,3 +298,26 @@ start htmlcov/index.html
 3. Подключена реляционная база данных SQLite через SQLAlchemy и проведено Model-Based Testing HTTP API.
 
 Исходный код проекта и тесты размещены в GitHub-репозитории.
+
+## Stage 1: Asynchronous computations
+
+The HTTP API saves instructions in SQLite.
+A separate background process performs conversions.
+
+1. Selects unfinished instructions with timestamp > checked.
+2. Sets triggered to the current time.
+3. Processes instructions sequentially using the CLI.
+4. Saves results as Completion records.
+5. Updates checked to triggered.
+6. Waits N minutes when no tasks are available.
+
+### Server startup
+
+```powershell
+python -m src.api.server --host 127.0.0.1 --port 8765 --username admin --password admin123 --interval 0.1 --db practice3.db
+```
+
+The --interval argument specifies N in minutes.
+The execution journal is stored in journal.log.
+
+Demonstration: [Stage 1 report](docs/stage1-demonstration.md).

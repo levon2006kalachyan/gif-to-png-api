@@ -1,8 +1,11 @@
 import argparse
+import logging
+import multiprocessing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from xml.etree import ElementTree
 
+from src.api.background import run_background, create_logger
 from src.api.auth import check_basic_auth
 from src.api.sqlite_storage import SQLiteStorage
 from src.api.storage import MemoryStorage
@@ -19,6 +22,7 @@ class APIHandler(BaseHTTPRequestHandler):
     password = "admin123"
     storage = MemoryStorage()
     worker = None
+    asynchronous_queue = False
 
     def send_xml(self, status_code, status, message, data=None):
         body = create_xml_response(status, message, data)
@@ -282,14 +286,23 @@ class APIHandler(BaseHTTPRequestHandler):
             self.send_xml(404, "error", str(error))
             return
 
-        if self.worker is None:
-            self.send_xml(503, "error", "Worker unavailable")
-            return
-
-        completion = self.worker.start(instruction)
         response_data = dict(instruction)
-        response_data["completion_id"] = completion["id"]
-        response_data["stage"] = completion["stage"]
+
+        if self.asynchronous_queue:
+            logger = create_logger()
+            logger.info(
+                "Instruction %s: saved to database, stage=pending",
+                instruction["id"],
+            )
+            response_data["stage"] = "pending"
+        else:
+            if self.worker is None:
+                self.send_xml(503, "error", "Worker unavailable")
+                return
+
+            completion = self.worker.start(instruction)
+            response_data["completion_id"] = completion["id"]
+            response_data["stage"] = completion["stage"]
 
         self.send_xml(200, "success", "Instruction created", response_data)
 
@@ -363,6 +376,17 @@ def parse_arguments():
     parser = argparse.ArgumentParser(description="GIF to PNG HTTP API")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=1.0,
+        help="Background polling interval in minutes (N)",
+    )
+    parser.add_argument(
+        "--db",
+        default="gif_to_png.db",
+        help="SQLite database path",
+    )
     parser.add_argument("--username", required=True)
     parser.add_argument("--password", required=True)
     parser.add_argument(
@@ -370,7 +394,12 @@ def parse_arguments():
         action="store_true",
         help="Do not execute real GIF conversions",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+
+    if args.interval <= 0:
+        parser.error("--interval must be greater than zero")
+
+    return args
 
 
 def main():
@@ -378,30 +407,64 @@ def main():
 
     APIHandler.username = args.username
     APIHandler.password = args.password
-    APIHandler.storage = SQLiteStorage("gif_to_png.db")
-    APIHandler.worker = ConversionWorker(
-        APIHandler.storage,
-        test_mode=args.test_mode,
-    )
+    APIHandler.storage = SQLiteStorage(args.db)
+    APIHandler.worker = None
+    APIHandler.asynchronous_queue = True
 
     server = ThreadingHTTPServer(
         (args.host, args.port),
         APIHandler,
     )
 
+    stop_event = multiprocessing.Event()
+
+    process = multiprocessing.Process(
+        target=run_background,
+        args=(
+            args.db,
+            args.interval,
+            args.test_mode,
+            stop_event,
+        ),
+        name="gif-background-worker",
+    )
+
+    process.start()
+
     print(
-        "GIF to PNG API started: http://{}:{}".format(args.host, args.port),
+        "GIF to PNG API started: http://{}:{}".format(
+            args.host,
+            args.port,
+        ),
+        flush=True,
+    )
+
+    print(
+        "Background process PID: {}".format(process.pid),
+        flush=True,
+    )
+
+    print(
+        "Polling interval N: {} minutes".format(args.interval),
         flush=True,
     )
 
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\n????????? ???????...")
+        print("Stopping server...")
     finally:
+        stop_event.set()
+        process.join(timeout=65)
+
+        if process.is_alive():
+            process.terminate()
+            process.join()
+
         server.server_close()
         APIHandler.storage.close()
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()
     main()

@@ -95,7 +95,7 @@ class APIClient:
 
     def post_session_add(self, locale="", user_agent=""): 
         return self._request(
-            "PUT",
+            "POST",
             "/api/session-add",
             params={
                 "locale": locale,

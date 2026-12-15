@@ -136,6 +136,32 @@ class SQLiteStorage:
             ).all()
             return [self._instruction_dict(obj) for obj in objects]
 
+
+    def scan_pending_instructions(self, checked):
+        """Return unfinished instructions in chronological order."""
+
+        with self.SessionFactory() as db:
+            finished = (
+                select(CompletionModel.instruction)
+                .where(
+                    CompletionModel.stage.in_(("completed", "failed"))
+                )
+            )
+
+            objects = db.scalars(
+                select(InstructionModel)
+                .where(
+                    InstructionModel.timestamp > checked,
+                    InstructionModel.id.not_in(finished),
+                )
+                .order_by(
+                    InstructionModel.timestamp,
+                    InstructionModel.id,
+                )
+            ).all()
+
+            return [self._instruction_dict(obj) for obj in objects]
+
     def get_instruction(self, instruction_id):
         with self.SessionFactory() as db:
             obj = db.get(InstructionModel, instruction_id)
